@@ -1,0 +1,1609 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <title>SYS_RESCUE - Khôi Phục Hệ Thống Dữ Liệu</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #020617;
+      overflow-x: hidden;
+      width: 100%;
+    }
+    .cyber-bg {
+      background-color: #020617;
+      background-image: 
+        radial-gradient(circle at 50% 0%, rgba(6, 182, 212, 0.22) 0%, transparent 60%),
+        radial-gradient(circle at 85% 85%, rgba(249, 115, 22, 0.12) 0%, transparent 50%),
+        linear-gradient(to right, rgba(34, 211, 238, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(34, 211, 238, 0.06) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+      background-attachment: fixed;
+    }
+    .safe-top {
+      padding-top: max(0.625rem, env(safe-area-inset-top));
+    }
+    .safe-bottom {
+      padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+    .code-scroll::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    .code-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 4px;
+    }
+    .code-scroll::-webkit-scrollbar-thumb {
+      background: rgba(34, 211, 238, 0.4);
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // ================= CẤU HÌNH GỬI ĐIỂM & LƯU TRỮ =================
+    const GOOGLE_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbwQ-bg8TL0w6JbVnrv0_BBgHOYh6ha3lorUtnFUt1bPizxVTT16auVFGRwhB9f1DJurDA/exec";
+    const STORAGE_KEY_QUESTIONS = "SYS_RESCUE_CUSTOM_QUESTIONS_V1";
+
+    const DEFAULT_LEVEL1_DATA = [
+      { question: "Đâu là ưu điểm nổi bật nhất của ngôn ngữ lập trình bậc cao?", options: ["Các lệnh viết bằng mã nhị phân giúp máy tính chạy nhanh hơn.", "Các câu lệnh được viết gần với ngôn ngữ tự nhiên, giúp dễ đọc và dễ hiểu.", "Không cần chương trình dịch, máy tính vẫn có thể hiểu được.", "Chỉ sử dụng được trên máy tính chạy hệ điều hành Windows."], correct: 1, explanation: "Ngôn ngữ bậc cao sử dụng từ ngữ gần với ngôn ngữ tự nhiên (tiếng Anh), giúp lập trình viên dễ đọc, dễ viết hơn ngôn ngữ máy." },
+      { question: "Ngôn ngữ lập trình Python ra mắt lần đầu tiên vào năm nào?", options: ["1989", "1990", "1991", "1995"], correct: 2, explanation: "Python do Guido van Rossum tạo ra và ra mắt lần đầu tiên vào năm 1991." },
+      { question: "Môi trường lập trình của Python có mấy chế độ cơ bản?", options: ["1 chế độ", "2 chế độ (gõ lệnh trực tiếp và soạn thảo)", "3 chế độ", "4 chế độ"], correct: 1, explanation: "Môi trường Python có 2 chế độ chính: chế độ gõ lệnh trực tiếp để tính toán nhanh và chế độ soạn thảo để viết chương trình dài." },
+      { question: "Trong màn hình làm việc của Python, kí hiệu nào sau đây là dấu nhắc lệnh trong chế độ gõ lệnh trực tiếp?", options: ["///", ">>>", "---", "###"], correct: 1, explanation: "Dấu nhắc lệnh trong chế độ gõ lệnh trực tiếp của Python là 3 dấu lớn hơn >>>." },
+      { question: "Để mở màn hình soạn thảo chương trình (có nhiều dòng lệnh), ta thực hiện thao tác nào?", options: ["Chọn File / New File.", "Chọn Run / Run module.", "Gõ lệnh print() tại dấu nhắc.", "Chọn File / Save."], correct: 0, explanation: "Để mở chế độ soạn thảo, người dùng chọn File -> New File." },
+      { question: "Trong chế độ gõ lệnh trực tiếp, khi người dùng nhập \"Học sinh lớp 10\", Python sẽ tự động nhận biết đây là kiểu dữ liệu gì?", options: ["Số nguyên", "Số thực", "Xâu kí tự", "Câu lệnh điều kiện"], correct: 2, explanation: "Các kí tự đặt trong cặp dấu nháy kép \" \" hoặc nháy đơn ' ' được Python hiểu là xâu kí tự." },
+      { question: "Phần tên mở rộng của file chương trình Python là:", options: [".doc", ".py", ".txt", ".exe"], correct: 1, explanation: "File chương trình Python thường có phần mở rộng là .py" },
+      { question: "Chức năng chính của lệnh print() trong Python là gì?", options: ["Nhập dữ liệu từ bàn phím.", "Tính toán biểu thức.", "Đưa dữ liệu (xuất dữ liệu) ra màn hình.", "Xóa dữ liệu trên màn hình."], correct: 2, explanation: "Lệnh print() dùng để xuất một hoặc nhiều giá trị (dữ liệu) ra màn hình." },
+      { question: "Để chạy (thực thi) chương trình trong chế độ soạn thảo của Python, ta sử dụng phím tắt nào?", options: ["F3", "F4", "F5", "F9"], correct: 2, explanation: "Sau khi lưu tệp, ta có thể chạy chương trình bằng cách nhấn phím F5 (hoặc chọn Run / Run Module)." },
+      { question: "Trong chế độ soạn thảo chương trình của Python, kí hiệu nào được dùng để đánh dấu bắt đầu một dòng chú thích?", options: ["//", "<!--", ">>>", "#"], correct: 3, explanation: "Kí hiệu # được dùng để viết chú thích trên một dòng. Python sẽ bỏ qua nội dung sau dấu # khi thực thi." }
+    ];
+
+    const DEFAULT_LEVEL2_DATA = [
+      {
+        context: "Bạn Minh đang làm quen với môi trường lập trình Python. Bạn mở Python (IDLE) lên, thấy xuất hiện con trỏ soạn thảo cạnh dấu nhắc >>>. Do bài tập yêu cầu viết một chương trình gồm 5 dòng lệnh để tính toán và phải lưu lại thành tệp Bai1.py nộp cho giáo viên, Minh bắt đầu gõ trực tiếp các lệnh vào sau dấu nhắc này.",
+        statements: [
+          { text: "Màn hình có dấu nhắc >>> mà bạn Minh đang thao tác là chế độ gõ lệnh trực tiếp của Python.", isTrue: true, explanation: "Dấu >>> là đặc trưng của chế độ gõ lệnh trực tiếp." },
+          { text: "Chế độ mà bạn Minh đang sử dụng là lựa chọn tốt nhất để viết và lưu trữ các chương trình có nhiều dòng lệnh.", isTrue: false, explanation: "Chế độ gõ lệnh trực tiếp không dùng để lưu trữ file nhiều dòng; ta phải dùng chế độ soạn thảo." },
+          { text: "Để làm đúng yêu cầu lưu tệp, bạn Minh cần chọn File -> New File để chuyển sang chế độ soạn thảo.", isTrue: true, explanation: "Đây là thao tác chuẩn để mở file mới, viết code và lưu thành tệp .py." },
+          { text: "Ở chế độ gõ lệnh trực tiếp, nếu Minh gõ biểu thức 12 * 5 và nhấn Enter, Python sẽ không hiển thị kết quả vì thiếu lệnh xuất dữ liệu.", isTrue: false, explanation: "Ở chế độ trực tiếp, Python tự động in kết quả của biểu thức ra màn hình mà không cần lệnh print()." }
+        ]
+      },
+      {
+        context: "Trong tiết thực hành Tin học, bạn Lan muốn hiển thị kết quả của một phép toán kèm theo câu thông báo. Bạn Lan đã sử dụng chế độ soạn thảo và viết dòng lệnh sau: print(\"Kết quả là:\", 10 + 7 / 2).",
+        statements: [
+          { text: "Python yêu cầu bạn Lan phải khai báo kiểu dữ liệu cho cụm từ 'Kết quả là:' trước khi sử dụng lệnh in.", isTrue: false, explanation: "Python tự động nhận dạng kiểu dữ liệu xâu kí tự, không cần khai báo trước." },
+          { text: "Lệnh print() của bạn Lan sẽ in ra hai giá trị đồng thời trên cùng một dòng.", isTrue: true, explanation: "Lệnh print() có thể nhận nhiều tham số cách nhau bởi dấu phẩy và in chúng trên cùng một dòng." },
+          { text: "Giữa cụm từ 'Kết quả là:' và con số kết quả khi hiển thị trên màn hình sẽ được phân cách bằng một dấu cách (khoảng trắng).", isTrue: true, explanation: "Mặc định, các giá trị trong lệnh print() khi xuất ra sẽ cách nhau một khoảng trắng." },
+          { text: "Kết quả hiển thị chính xác ra màn hình sẽ là: Kết quả là: 10 + 7 / 2.", isTrue: false, explanation: "Python sẽ tự thực hiện phép tính 10 + 7 / 2 (ra 13.5), nên kết quả in ra là: Kết quả là: 13.5" }
+        ]
+      },
+      {
+        context: "Bạn An đọc được một tài liệu ghi rằng: \"Python là ngôn ngữ lập trình bậc cao, máy tính có thể hiểu và chạy trực tiếp các lệnh viết bằng Python y hệt như ngôn ngữ máy tính.\"",
+        statements: [
+          { text: "Các câu lệnh của ngôn ngữ lập trình bậc cao như Python được viết gần với ngôn ngữ tự nhiên (tiếng Anh) giúp người dùng dễ hiểu.", isTrue: true, explanation: "Đây là đặc điểm cơ bản của ngôn ngữ bậc cao." },
+          { text: "Máy tính có thể hiểu trực tiếp lệnh Python mà không cần thông qua bất kì chương trình dịch nào.", isTrue: false, explanation: "Máy tính chỉ hiểu ngôn ngữ máy. Lệnh Python cần chương trình dịch để chuyển sang ngôn ngữ máy." },
+          { text: "Ngôn ngữ lập trình bậc cao ra đời để giảm bớt sự khó khăn, phức tạp khi phải viết lệnh bằng ngôn ngữ máy hay hợp ngữ.", isTrue: true, explanation: "Giúp lập trình viên tập trung vào thuật toán thay vì cú pháp phức tạp của mã máy." },
+          { text: "Python là ngôn ngữ lập trình bậc cao thông dụng duy nhất hiện nay.", isTrue: false, explanation: "Có rất nhiều ngôn ngữ phổ biến khác như Java, C/C++, C#..." }
+        ]
+      },
+      {
+        context: "Câu lạc bộ Tin học của trường cần chọn một ngôn ngữ lập trình để nghiên cứu về trí tuệ nhân tạo và lập trình robot. Đội trưởng đề xuất sử dụng Python dựa trên một số hiểu biết cá nhân.",
+        statements: [
+          { text: "Môi trường lập trình Python chỉ hỗ trợ hoạt động trên các máy tính cài hệ điều hành Windows.", isTrue: false, explanation: "Python đa nền tảng, chạy được trên Windows, macOS, Linux, điện thoại, ..." },
+          { text: "Nhờ có mã nguồn mở nên Python thu hút được nhiều nhà khoa học cùng tham gia phát triển.", isTrue: true, explanation: "Mã nguồn mở, cộng đồng lớn là lý do Python phát triển mạnh mẽ." },
+          { text: "Python sở hữu thư viện chương trình phong phú hỗ trợ tốt cho trí tuệ nhân tạo, phân tích dữ liệu và kĩ thuật robot.", isTrue: true, explanation: "Đây là những thế mạnh vượt trội của Python hiện nay." },
+          { text: "Cú pháp của Python rất phức tạp nên ngôn ngữ này thường không được sử dụng trong môi trường giáo dục.", isTrue: false, explanation: "Cú pháp Python rất đơn giản, trực quan nên được ưu tiên đưa vào giảng dạy ở nhiều cấp học." }
+        ]
+      },
+      {
+        context: "Trong lúc làm quen với lệnh xuất dữ liệu, bạn Nam nhập các giá trị số học và chuỗi văn bản vào chế độ gõ lệnh trực tiếp của Python để xem khả năng nhận diện dữ liệu của hệ thống.",
+        statements: [
+          { text: "Khi Nam gõ 12, Python sẽ tự động nhận biết đó là kiểu số nguyên.", isTrue: true, explanation: "Python có khả năng tự suy luận kiểu dữ liệu (dynamic typing)." },
+          { text: "Nếu Nam gõ 2.6, Python bắt buộc phải có lệnh khai báo trước thì mới nhận ra đây là số thực.", isTrue: false, explanation: "Tương tự số nguyên, Python tự nhận diện số thực mà không cần khai báo." },
+          { text: "Các chữ được gõ giữa cặp dấu nháy kép \"\" sẽ được Python hiểu là xâu kí tự.", isTrue: true, explanation: "Quy tắc cơ bản để định nghĩa chuỗi (string) trong Python." },
+          { text: "Khi nhập print(12*5), hệ thống sẽ tự thực hiện phép nhân và in ra màn hình kết quả 60.", isTrue: true, explanation: "Lệnh print có thể chứa biểu thức, Python sẽ tính toán trước rồi mới in ra." }
+        ]
+      }
+    ];
+
+    const DEFAULT_LEVEL3_DATA = [
+      { code: 'print("Chào mừng đến với lớp 10)', options: ['print("Chào mừng đến với lớp 10")', 'print(Chào mừng đến với lớp 10)', 'print"Chào mừng đến với lớp 10"'], correct: 0, explanation: "Xâu kí tự bắt đầu bằng dấu nháy kép nhưng thiếu dấu nháy kép đóng ở cuối." },
+      { code: '>>> print("Kết quả tính toán")\n>>> 15 + 5', options: ['print("Kết quả tính toán")\nprint(15 + 5)', '>>> print("Kết quả tính toán")\n15 + 5', 'print("Kết quả tính toán")\n15 + 5'], correct: 0, explanation: "Kí hiệu >>> chỉ dùng cho chế độ gõ lệnh trực tiếp, không được đưa vào file soạn thảo. Cần thêm lệnh print để xuất kết quả phép tính." },
+      { code: 'print(10 x 5)\nprint(10 : 2)', options: ['print(10 * 5)\nprint(10 / 2)', 'print(10 . 5)\nprint(10 % 2)', 'print(10 * 5)\nprint(10 : 2)'], correct: 0, explanation: "Trong Python, phép nhân dùng dấu *, phép chia dùng dấu /." },
+      { code: 'print("Phép cộng 3 và 7 bằng" 3 + 7)', options: ['print("Phép cộng 3 và 7 bằng", 3 + 7)', 'print("Phép cộng 3 và 7 bằng" + 3 + 7)', 'print("Phép cộng 3 và 7 bằng" ; 3 + 7)'], correct: 0, explanation: "Lệnh print() in nhiều giá trị bắt buộc phải có dấu phẩy (,) ngăn cách giữa các giá trị." },
+      { code: '// Đây là chương trình đầu tiên của tôi\nprint(2.6 + 4.1)', options: ['# Đây là chương trình đầu tiên của tôi\nprint(2.6 + 4.1)', '/* Đây là chương trình đầu tiên của tôi */\nprint(2.6 + 4.1)', '<!-- Đây là chương trình đầu tiên của tôi -->\nprint(2.6 + 4.1)'], correct: 0, explanation: "Python sử dụng dấu thăng (#) để bắt đầu một dòng chú thích, không dùng hai dấu gạch chéo (//)." }
+    ];
+
+    const cloneData = (data) => JSON.parse(JSON.stringify(data));
+
+    const loadSavedQuestions = () => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_QUESTIONS);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.level1) && Array.isArray(parsed.level2) && Array.isArray(parsed.level3)) {
+            return {
+              level1: parsed.level1.length > 0 ? parsed.level1 : cloneData(DEFAULT_LEVEL1_DATA),
+              level2: parsed.level2.length > 0 ? parsed.level2 : cloneData(DEFAULT_LEVEL2_DATA),
+              level3: parsed.level3.length > 0 ? parsed.level3 : cloneData(DEFAULT_LEVEL3_DATA)
+            };
+          }
+        }
+      } catch (e) {
+        console.log("Load storage error:", e);
+      }
+      return {
+        level1: cloneData(DEFAULT_LEVEL1_DATA),
+        level2: cloneData(DEFAULT_LEVEL2_DATA),
+        level3: cloneData(DEFAULT_LEVEL3_DATA)
+      };
+    };
+
+    // ================= CẤU HÌNH ÂM THANH (WEB AUDIO API) =================
+    let audioCtx = null;
+    const initAudio = () => {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    };
+
+    const playSound = (type) => {
+      try {
+        initAudio();
+        if (!audioCtx) return;
+        const t = audioCtx.currentTime;
+        
+        if (type === 'correct') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(600, t);
+          osc.frequency.exponentialRampToValueAtTime(1200, t + 0.1);
+          gain.gain.setValueAtTime(0.1, t);
+          gain.gain.linearRampToValueAtTime(0, t + 0.3);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(t); osc.stop(t + 0.3);
+        } else if (type === 'wrong') {
+          [320, 210].forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            const startTime = t + idx * 0.16;
+            osc.frequency.setValueAtTime(freq, startTime);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.75, startTime + 0.15);
+            gain.gain.setValueAtTime(0.001, startTime);
+            gain.gain.linearRampToValueAtTime(0.18, startTime + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.16);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(startTime);
+            osc.stop(startTime + 0.17);
+          });
+        } else if (type === 'click') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(400, t);
+          gain.gain.setValueAtTime(0.05, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(t); osc.stop(t + 0.1);
+        } else if (type === 'clear') {
+           [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+              const o = audioCtx.createOscillator();
+              const g = audioCtx.createGain();
+              o.type = 'sine';
+              o.frequency.value = freq;
+              g.gain.setValueAtTime(0, t);
+              g.gain.linearRampToValueAtTime(0.1, t + i*0.1 + 0.05);
+              g.gain.linearRampToValueAtTime(0, t + i*0.1 + 0.3);
+              o.connect(g); g.connect(audioCtx.destination);
+              o.start(t + i*0.1); o.stop(t + i*0.1 + 0.3);
+           });
+        } else if (type === 'activate') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(200, t);
+          osc.frequency.linearRampToValueAtTime(800, t + 3);
+          gain.gain.setValueAtTime(0.1, t);
+          gain.gain.linearRampToValueAtTime(0.2, t + 2);
+          gain.gain.linearRampToValueAtTime(0, t + 4);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(t); osc.stop(t + 4);
+        }
+      } catch (e) {
+        console.log("Audio error:", e);
+      }
+    };
+
+    // ================= HÀM TẠO & TẢI ẢNH CHỨNG NHẬN KẾT QUẢ =================
+    const downloadResultImage = ({ studentName, studentClass, timeLeft, formatTime }) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1200;
+      canvas.height = 750;
+      const ctx = canvas.getContext('2d');
+
+      const bgGrad = ctx.createLinearGradient(0, 0, 1200, 750);
+      bgGrad.addColorStop(0, '#020617');
+      bgGrad.addColorStop(0.5, '#0f172a');
+      bgGrad.addColorStop(1, '#020617');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, 1200, 750);
+
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.08)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= 1200; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 750); ctx.stroke();
+      }
+      for (let y = 0; y <= 750; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1200, y); ctx.stroke();
+      }
+
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 4;
+      ctx.shadowColor = 'rgba(34, 211, 238, 0.6)';
+      ctx.shadowBlur = 20;
+      ctx.strokeRect(36, 36, 1128, 678);
+      ctx.shadowBlur = 0;
+
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 6;
+      const cornerLen = 45;
+      ctx.beginPath(); ctx.moveTo(36, 36 + cornerLen); ctx.lineTo(36, 36); ctx.lineTo(36 + cornerLen, 36); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(1164 - cornerLen, 36); ctx.lineTo(1164, 36); ctx.lineTo(1164, 36 + cornerLen); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(36, 714 - cornerLen); ctx.lineTo(36, 714); ctx.lineTo(36 + cornerLen, 714); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(1164 - cornerLen, 714); ctx.lineTo(1164, 714); ctx.lineTo(1164, 714 - cornerLen); ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#22d3ee';
+      ctx.font = 'bold 24px monospace';
+      ctx.fillText('CHỨNG NHẬN HOÀN THÀNH NHIỆM VỤ • SYS_RESCUE', 600, 105);
+
+      ctx.fillStyle = '#f97316';
+      ctx.font = '900 64px sans-serif';
+      ctx.shadowColor = 'rgba(249, 115, 22, 0.5)';
+      ctx.shadowBlur = 15;
+      ctx.fillText('SYSTEM RESTORED!', 600, 180);
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = '#67e8f9';
+      ctx.font = 'bold 28px sans-serif';
+      ctx.fillText('KHÔI PHỤC HỆ THỐNG DỮ LIỆU THÀNH CÔNG', 600, 230);
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.4)';
+      ctx.lineWidth = 2;
+      ctx.fillRect(140, 265, 920, 210);
+      ctx.strokeRect(140, 265, 920, 210);
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '22px sans-serif';
+      ctx.fillText('PyBot xác nhận chiến binh xuất sắc đã mở khóa toàn bộ hệ thống:', 600, 315);
+
+      ctx.fillStyle = '#fb923c';
+      ctx.font = '900 44px sans-serif';
+      ctx.fillText(`${studentName.toUpperCase()} - ${studentClass.toUpperCase()}`, 600, 378);
+
+      const elapsedSeconds = Math.max(0, 900 - timeLeft);
+      const timeRemainingStr = formatTime(timeLeft);
+      const timeSpentStr = formatTime(elapsedSeconds);
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 22px monospace';
+      ctx.fillText(`THỜI GIAN HOÀN THÀNH: ${timeSpentStr}   |   THỜI GIAN CÒN LẠI: ${timeRemainingStr}`, 600, 435);
+
+      const keys = [
+        { label: '🔑 ACCESS', x: 320 },
+        { label: '🔓 SOURCE', x: 600 },
+        { label: '🛡️ RESTORE', x: 880 }
+      ];
+      keys.forEach((k) => {
+        ctx.fillStyle = 'rgba(8, 145, 178, 0.25)';
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 2;
+        ctx.fillRect(k.x - 110, 505, 220, 56);
+        ctx.strokeRect(k.x - 110, 505, 220, 56);
+
+        ctx.fillStyle = '#ecfeff';
+        ctx.font = 'bold 22px monospace';
+        ctx.fillText(k.label, k.x, 541);
+      });
+
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(360, 590, 480, 54);
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(360, 590, 480, 54);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.fillText('DANH HIỆU: PYTHON EXPLORER', 600, 625);
+
+      const nowStr = new Date().toLocaleString('vi-VN');
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '18px monospace';
+      ctx.fillText(`Thời điểm ghi nhận: ${nowStr}`, 600, 685);
+
+      const safeName = studentName.trim().replace(/\s+/g, '_') || 'HocSinh';
+      const safeClass = studentClass.trim().replace(/\s+/g, '_') || 'Lop';
+      const link = document.createElement('a');
+      link.download = `SYS_RESCUE_${safeName}_${safeClass}.png`;
+      link.href = canvas.toDataURL('image/png');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    };
+
+    // ================= BẢNG QUẢN TRỊ CÂU HỎI (ADMIN PANEL) =================
+    function AdminQuestionEditor({ level1Data, level2Data, level3Data, onSaveAll, onResetDefault, onExit }) {
+      const [activeTab, setActiveTab] = useState(1);
+      const [draftL1, setDraftL1] = useState(() => cloneData(level1Data));
+      const [draftL2, setDraftL2] = useState(() => cloneData(level2Data));
+      const [draftL3, setDraftL3] = useState(() => cloneData(level3Data));
+      const [toast, setToast] = useState(null);
+
+      const showToast = (msg, type = 'success') => {
+        setToast({ msg, type });
+        setTimeout(() => setToast(null), 3200);
+      };
+
+      // --- Trạm 1 handlers ---
+      const updateL1Field = (idx, field, value) => {
+        const next = [...draftL1];
+        next[idx] = { ...next[idx], [field]: value };
+        setDraftL1(next);
+      };
+      const updateL1Option = (qIdx, optIdx, value) => {
+        const next = [...draftL1];
+        const opts = [...next[qIdx].options];
+        opts[optIdx] = value;
+        next[qIdx] = { ...next[qIdx], options: opts };
+        setDraftL1(next);
+      };
+      const addL1Question = () => {
+        playSound('click');
+        setDraftL1([
+          ...draftL1,
+          {
+            question: "Nhập nội dung câu hỏi mới...",
+            options: ["Đáp án A", "Đáp án B", "Đáp án C", "Đáp án D"],
+            correct: 0,
+            explanation: "Nhập giải thích cho đáp án đúng..."
+          }
+        ]);
+      };
+      const removeL1Question = (idx) => {
+        if (draftL1.length <= 1) {
+          showToast("Trạm 1 phải có ít nhất 1 câu hỏi!", "error");
+          return;
+        }
+        playSound('click');
+        setDraftL1(draftL1.filter((_, i) => i !== idx));
+      };
+
+      // --- Trạm 2 handlers ---
+      const updateL2Context = (idx, value) => {
+        const next = [...draftL2];
+        next[idx] = { ...next[idx], context: value };
+        setDraftL2(next);
+      };
+      const updateL2Statement = (qIdx, sIdx, field, value) => {
+        const next = [...draftL2];
+        const stmts = [...next[qIdx].statements];
+        stmts[sIdx] = { ...stmts[sIdx], [field]: value };
+        next[qIdx] = { ...next[qIdx], statements: stmts };
+        setDraftL2(next);
+      };
+      const addL2Question = () => {
+        playSound('click');
+        setDraftL2([
+          ...draftL2,
+          {
+            context: "Nhập nội dung tình huống mới...",
+            statements: [
+              { text: "Nhận định 1...", isTrue: true, explanation: "Giải thích nhận định 1..." },
+              { text: "Nhận định 2...", isTrue: false, explanation: "Giải thích nhận định 2..." },
+              { text: "Nhận định 3...", isTrue: true, explanation: "Giải thích nhận định 3..." },
+              { text: "Nhận định 4...", isTrue: false, explanation: "Giải thích nhận định 4..." }
+            ]
+          }
+        ]);
+      };
+      const removeL2Question = (idx) => {
+        if (draftL2.length <= 1) {
+          showToast("Trạm 2 phải có ít nhất 1 tình huống!", "error");
+          return;
+        }
+        playSound('click');
+        setDraftL2(draftL2.filter((_, i) => i !== idx));
+      };
+
+      // --- Trạm 3 handlers ---
+      const updateL3Field = (idx, field, value) => {
+        const next = [...draftL3];
+        next[idx] = { ...next[idx], [field]: value };
+        setDraftL3(next);
+      };
+      const updateL3Option = (qIdx, optIdx, value) => {
+        const next = [...draftL3];
+        const opts = [...next[qIdx].options];
+        opts[optIdx] = value;
+        next[qIdx] = { ...next[qIdx], options: opts };
+        setDraftL3(next);
+      };
+      const addL3Question = () => {
+        playSound('click');
+        setDraftL3([
+          ...draftL3,
+          {
+            code: 'print("Đoạn mã bị lỗi)',
+            options: ['print("Đoạn mã đúng")', 'print(Đoạn mã sai 1)', 'print"Đoạn mã sai 2"'],
+            correct: 0,
+            explanation: "Giải thích lỗi cú pháp và cách sửa..."
+          }
+        ]);
+      };
+      const removeL3Question = (idx) => {
+        if (draftL3.length <= 1) {
+          showToast("Trạm 3 phải có ít nhất 1 câu sửa lỗi!", "error");
+          return;
+        }
+        playSound('click');
+        setDraftL3(draftL3.filter((_, i) => i !== idx));
+      };
+
+      // --- Lưu, Xuất/Nhập JSON, Khôi phục mặc định ---
+      const handleSave = () => {
+        playSound('correct');
+        onSaveAll({ level1: draftL1, level2: draftL2, level3: draftL3 });
+        showToast("✅ Đã lưu toàn bộ bộ câu hỏi thành công!");
+      };
+
+      const handleReset = () => {
+        if (!window.confirm("Bạn có chắc muốn khôi phục toàn bộ câu hỏi về mặc định ban đầu không?")) return;
+        playSound('click');
+        const def = onResetDefault();
+        setDraftL1(cloneData(def.level1));
+        setDraftL2(cloneData(def.level2));
+        setDraftL3(cloneData(def.level3));
+        showToast("🔄 Đã khôi phục bộ câu hỏi mặc định!");
+      };
+
+      const handleExportJSON = () => {
+        playSound('click');
+        const payload = JSON.stringify({ level1: draftL1, level2: draftL2, level3: draftL3 }, null, 2);
+        const blob = new Blob([payload], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "SYS_RESCUE_BoCauHoi.json";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("📥 Đã xuất tệp bộ câu hỏi (.json)!");
+      };
+
+      const handleImportJSON = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          try {
+            const parsed = JSON.parse(evt.target.result);
+            if (!Array.isArray(parsed.level1) || !Array.isArray(parsed.level2) || !Array.isArray(parsed.level3)) {
+              throw new Error("Cấu trúc file không hợp lệ.");
+            }
+            setDraftL1(parsed.level1);
+            setDraftL2(parsed.level2);
+            setDraftL3(parsed.level3);
+            onSaveAll({ level1: parsed.level1, level2: parsed.level2, level3: parsed.level3 });
+            playSound('correct');
+            showToast("📤 Đã nhập và áp dụng bộ câu hỏi từ file JSON!");
+          } catch (err) {
+            playSound('wrong');
+            showToast("⚠️ File JSON không đúng định dạng bộ câu hỏi!", "error");
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = "";
+      };
+
+      return (
+        <div className="w-full max-w-6xl mx-auto text-white pb-10">
+          {/* Thông báo nổi */}
+          {toast && (
+            <div className={`fixed bottom-5 right-5 left-5 sm:left-auto z-50 px-5 py-3.5 rounded-xl font-bold shadow-2xl border text-sm sm:text-base transition-all ${
+              toast.type === 'error'
+                ? 'bg-red-900/95 border-red-400 text-red-100'
+                : 'bg-emerald-900/95 border-emerald-400 text-emerald-100'
+            }`}>
+              {toast.msg}
+            </div>
+          )}
+
+          {/* Thanh điều khiển trên cùng */}
+          <div className="bg-slate-900/90 backdrop-blur-xl border border-orange-500/60 rounded-2xl p-4 sm:p-6 mb-6 shadow-[0_0_30px_rgba(249,115,22,0.25)]">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+              <div>
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/20 border border-orange-400/50 text-orange-300 text-xs font-mono font-bold mb-2">
+                  <span>🛡️</span> CHẾ ĐỘ QUẢN TRỊ VIÊN • PhuongGV
+                </div>
+                <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-cyan-300 tracking-wide">
+                  QUẢN LÝ & CHỈNH SỬA NGÂN HÀNG CÂU HỎI
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-300 mt-1">
+                  Thay đổi nội dung câu hỏi, đáp án, giải thích cho 3 trạm. Nhấn <strong className="text-emerald-400">"Lưu thay đổi"</strong> để áp dụng ngay vào trò chơi.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2 sm:gap-3">
+                <button
+                  onClick={handleSave}
+                  className="flex-1 sm:flex-none bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-bold py-2.5 px-5 rounded-xl shadow-[0_0_15px_rgba(16,185,129,0.5)] border border-emerald-300 text-sm sm:text-base cursor-pointer transition-all"
+                >
+                  💾 Lưu thay đổi
+                </button>
+                <button
+                  onClick={handleExportJSON}
+                  className="flex-1 sm:flex-none bg-cyan-700 hover:bg-cyan-600 active:scale-95 text-white font-semibold py-2.5 px-4 rounded-xl border border-cyan-400/50 text-xs sm:text-sm cursor-pointer transition-all"
+                  title="Tải bộ câu hỏi về máy để chia sẻ hoặc sao lưu"
+                >
+                  📥 Xuất JSON
+                </button>
+                <label className="flex-1 sm:flex-none text-center bg-slate-800 hover:bg-slate-700 active:scale-95 text-cyan-200 font-semibold py-2.5 px-4 rounded-xl border border-cyan-500/40 text-xs sm:text-sm cursor-pointer transition-all">
+                  📤 Nhập JSON
+                  <input type="file" accept=".json,application/json" onChange={handleImportJSON} className="hidden" />
+                </label>
+                <button
+                  onClick={handleReset}
+                  className="flex-1 sm:flex-none bg-slate-800 hover:bg-red-900/60 active:scale-95 text-red-300 font-semibold py-2.5 px-4 rounded-xl border border-red-500/40 text-xs sm:text-sm cursor-pointer transition-all"
+                >
+                  🔄 Mặc định
+                </button>
+                <button
+                  onClick={() => {
+                    playSound('click');
+                    onExit();
+                  }}
+                  className="w-full sm:w-auto bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-bold py-2.5 px-5 rounded-xl border border-orange-300 text-sm sm:text-base cursor-pointer transition-all"
+                >
+                  🚪 Thoát về màn hình chính
+                </button>
+              </div>
+            </div>
+
+            {/* Tabs chọn trạm */}
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 mt-5 pt-4 border-t border-slate-800">
+              <button
+                onClick={() => { playSound('click'); setActiveTab(1); }}
+                className={`py-2.5 px-2 sm:px-4 rounded-xl font-bold text-xs sm:text-sm md:text-base border transition-all cursor-pointer ${
+                  activeTab === 1
+                    ? 'bg-cyan-600 border-cyan-300 text-white shadow-[0_0_15px_rgba(34,211,238,0.4)]'
+                    : 'bg-slate-800/80 border-slate-700 text-slate-300 hover:border-cyan-500/50'
+                }`}
+              >
+                🟢 Trạm 1: Trắc nghiệm ({draftL1.length})
+              </button>
+              <button
+                onClick={() => { playSound('click'); setActiveTab(2); }}
+                className={`py-2.5 px-2 sm:px-4 rounded-xl font-bold text-xs sm:text-sm md:text-base border transition-all cursor-pointer ${
+                  activeTab === 2
+                    ? 'bg-cyan-600 border-cyan-300 text-white shadow-[0_0_15px_rgba(34,211,238,0.4)]'
+                    : 'bg-slate-800/80 border-slate-700 text-slate-300 hover:border-cyan-500/50'
+                }`}
+              >
+                🟡 Trạm 2: Đúng/Sai ({draftL2.length})
+              </button>
+              <button
+                onClick={() => { playSound('click'); setActiveTab(3); }}
+                className={`py-2.5 px-2 sm:px-4 rounded-xl font-bold text-xs sm:text-sm md:text-base border transition-all cursor-pointer ${
+                  activeTab === 3
+                    ? 'bg-cyan-600 border-cyan-300 text-white shadow-[0_0_15px_rgba(34,211,238,0.4)]'
+                    : 'bg-slate-800/80 border-slate-700 text-slate-300 hover:border-cyan-500/50'
+                }`}
+              >
+                🔴 Trạm 3: Sửa lỗi ({draftL3.length})
+              </button>
+            </div>
+          </div>
+
+          {/* NỘI DUNG TAB 1: TRẮC NGHIỆM */}
+          {activeTab === 1 && (
+            <div className="space-y-5">
+              {draftL1.map((item, qIdx) => (
+                <div key={qIdx} className="bg-slate-900/85 border border-cyan-500/40 rounded-2xl p-4 sm:p-6 shadow-lg">
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <span className="font-mono font-bold text-cyan-400 text-sm sm:text-base">
+                      CÂU HỎI #{qIdx + 1}
+                    </span>
+                    <button
+                      onClick={() => removeL1Question(qIdx)}
+                      className="text-xs sm:text-sm bg-red-900/60 hover:bg-red-700 text-red-200 px-3 py-1.5 rounded-lg border border-red-500/40 cursor-pointer"
+                    >
+                      🗑️ Xóa câu này
+                    </button>
+                  </div>
+
+                  <div className="mb-4">
+                    <label className="block text-xs text-cyan-300 uppercase font-bold mb-1">Nội dung câu hỏi</label>
+                    <textarea
+                      rows="2"
+                      value={item.question}
+                      onChange={(e) => updateL1Field(qIdx, 'question', e.target.value)}
+                      className="w-full bg-slate-800 border border-slate-600 focus:border-cyan-400 rounded-xl p-3 text-sm sm:text-base text-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+                    {item.options.map((opt, optIdx) => (
+                      <div key={optIdx} className={`p-3 rounded-xl border ${item.correct === optIdx ? 'bg-emerald-950/50 border-emerald-400' : 'bg-slate-800/70 border-slate-700'}`}>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="text-xs font-bold text-slate-300">Phương án {String.fromCharCode(65 + optIdx)}</span>
+                          <label className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 cursor-pointer">
+                            <input
+                              type="radio"
+                              name={`l1_correct_${qIdx}`}
+                              checked={item.correct === optIdx}
+                              onChange={() => updateL1Field(qIdx, 'correct', optIdx)}
+                              className="accent-emerald-400 w-4 h-4"
+                            />
+                            Đáp án đúng
+                          </label>
+                        </div>
+                        <input
+                          type="text"
+                          value={opt}
+                          onChange={(e) => updateL1Option(qIdx, optIdx, e.target.value)}
+                          className="w-full bg-slate-900/90 border border-slate-600 focus:border-cyan-400 rounded-lg px-3 py-2 text-sm text-white focus:outline-none"
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-green-300 uppercase font-bold mb-1">Giải thích khi học sinh trả lời đúng</label>
+                    <input
+                      type="text"
+                      value={item.explanation}
+                      onChange={(e) => updateL1Field(qIdx, 'explanation', e.target.value)}
+                      className="w-full bg-slate-800 border border-slate-600 focus:border-green-400 rounded-xl p-3 text-sm text-slate-100 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              ))}
+
+              <button
+                onClick={addL1Question}
+                className="w-full py-3.5 rounded-xl border-2 border-dashed border-cyan-400/60 hover:border-cyan-300 bg-cyan-950/30 hover:bg-cyan-900/40 text-cyan-300 font-bold text-sm sm:text-base cursor-pointer transition-all"
+              >
+                ➕ Thêm câu hỏi trắc nghiệm mới cho Trạm 1
+              </button>
+            </div>
+          )}
+
+          {/* NỘI DUNG TAB 2: ĐÚNG / SAI */}
+          {activeTab === 2 && (
+            <div className="space-y-6">
+              {draftL2.map((item, qIdx) => (
+                <div key={qIdx} className="bg-slate-900/85 border border-cyan-500/40 rounded-2xl p-4 sm:p-6 shadow-lg">
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <span className="font-mono font-bold text-yellow-400 text-sm sm:text-base">
+                      TÌNH HUỐNG #{qIdx + 1}
+                    </span>
+                    <button
+                      onClick={() => removeL2Question(qIdx)}
+                      className="text-xs sm:text-sm bg-red-900/60 hover:bg-red-700 text-red-200 px-3 py-1.5 rounded-lg border border-red-500/40 cursor-pointer"
+                    >
+                      🗑️ Xóa tình huống
+                    </button>
+                  </div>
+
+                  <div className="mb-4">
+                    <label className="block text-xs text-cyan-300 uppercase font-bold mb-1">Đoạn dẫn tình huống</label>
+                    <textarea
+                      rows="3"
+                      value={item.context}
+                      onChange={(e) => updateL2Context(qIdx, e.target.value)}
+                      className="w-full bg-slate-800 border border-slate-600 focus:border-cyan-400 rounded-xl p-3 text-sm sm:text-base text-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-3">
+                    {item.statements.map((stmt, sIdx) => (
+                      <div key={sIdx} className="bg-slate-800/80 border border-slate-700 rounded-xl p-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                          <span className="text-xs font-bold text-cyan-300 uppercase">Nhận định {sIdx + 1}</span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => updateL2Statement(qIdx, sIdx, 'isTrue', true)}
+                              className={`px-3 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
+                                stmt.isTrue
+                                  ? 'bg-emerald-600 border-emerald-300 text-white'
+                                  : 'bg-slate-900 border-slate-600 text-slate-400'
+                              }`}
+                            >
+                              ĐÚNG
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => updateL2Statement(qIdx, sIdx, 'isTrue', false)}
+                              className={`px-3 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
+                                !stmt.isTrue
+                                  ? 'bg-orange-600 border-orange-300 text-white'
+                                  : 'bg-slate-900 border-slate-600 text-slate-400'
+                              }`}
+                            >
+                              SAI
+                            </button>
+                          </div>
+                        </div>
+
+                        <input
+                          type="text"
+                          value={stmt.text}
+                          onChange={(e) => updateL2Statement(qIdx, sIdx, 'text', e.target.value)}
+                          placeholder="Nội dung nhận định..."
+                          className="w-full bg-slate-900 border border-slate-600 focus:border-cyan-400 rounded-lg px-3 py-2 text-sm text-white mb-2 focus:outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={stmt.explanation}
+                          onChange={(e) => updateL2Statement(qIdx, sIdx, 'explanation', e.target.value)}
+                          placeholder="Giải thích..."
+                          className="w-full bg-slate-900/70 border border-slate-700 focus:border-green-400 rounded-lg px-3 py-1.5 text-xs sm:text-sm text-green-200 focus:outline-none"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+
+              <button
+                onClick={addL2Question}
+                className="w-full py-3.5 rounded-xl border-2 border-dashed border-yellow-400/60 hover:border-yellow-300 bg-yellow-950/20 hover:bg-yellow-900/30 text-yellow-300 font-bold text-sm sm:text-base cursor-pointer transition-all"
+              >
+                ➕ Thêm tình huống Đúng/Sai mới cho Trạm 2
+              </button>
+            </div>
+          )}
+
+          {/* NỘI DUNG TAB 3: SỬA LỖI CODE */}
+          {activeTab === 3 && (
+            <div className="space-y-5">
+              {draftL3.map((item, qIdx) => (
+                <div key={qIdx} className="bg-slate-900/85 border border-cyan-500/40 rounded-2xl p-4 sm:p-6 shadow-lg">
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <span className="font-mono font-bold text-red-400 text-sm sm:text-base">
+                      BÀI SỬA LỖI #{qIdx + 1}
+                    </span>
+                    <button
+                      onClick={() => removeL3Question(qIdx)}
+                      className="text-xs sm:text-sm bg-red-900/60 hover:bg-red-700 text-red-200 px-3 py-1.5 rounded-lg border border-red-500/40 cursor-pointer"
+                    >
+                      🗑️ Xóa bài này
+                    </button>
+                  </div>
+
+                  <div className="mb-4">
+                    <label className="block text-xs text-red-300 uppercase font-bold mb-1">Đoạn mã nguồn bị lỗi (ERROR LOG)</label>
+                    <textarea
+                      rows="2"
+                      value={item.code}
+                      onChange={(e) => updateL3Field(qIdx, 'code', e.target.value)}
+                      className="w-full font-mono bg-red-950/40 border border-red-500/50 focus:border-red-400 rounded-xl p-3 text-sm text-red-100 focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-3 mb-4">
+                    {item.options.map((opt, optIdx) => (
+                      <div key={optIdx} className={`p-3 rounded-xl border ${item.correct === optIdx ? 'bg-emerald-950/50 border-emerald-400' : 'bg-slate-800/70 border-slate-700'}`}>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="text-xs font-bold text-slate-300">Bản vá #{optIdx + 1}</span>
+                          <label className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 cursor-pointer">
+                            <input
+                              type="radio"
+                              name={`l3_correct_${qIdx}`}
+                              checked={item.correct === optIdx}
+                              onChange={() => updateL3Field(qIdx, 'correct', optIdx)}
+                              className="accent-emerald-400 w-4 h-4"
+                            />
+                            Bản vá đúng
+                          </label>
+                        </div>
+                        <textarea
+                          rows="2"
+                          value={opt}
+                          onChange={(e) => updateL3Option(qIdx, optIdx, e.target.value)}
+                          className="w-full font-mono bg-slate-900/90 border border-slate-600 focus:border-cyan-400 rounded-lg px-3 py-2 text-sm text-white focus:outline-none"
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-green-300 uppercase font-bold mb-1">Giải thích lỗi & cách sửa</label>
+                    <input
+                      type="text"
+                      value={item.explanation}
+                      onChange={(e) => updateL3Field(qIdx, 'explanation', e.target.value)}
+                      className="w-full bg-slate-800 border border-slate-600 focus:border-green-400 rounded-xl p-3 text-sm text-slate-100 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              ))}
+
+              <button
+                onClick={addL3Question}
+                className="w-full py-3.5 rounded-xl border-2 border-dashed border-red-400/60 hover:border-red-300 bg-red-950/20 hover:bg-red-900/30 text-red-300 font-bold text-sm sm:text-base cursor-pointer transition-all"
+              >
+                ➕ Thêm bài sửa lỗi mới cho Trạm 3
+              </button>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function SysRescueGame() {
+      const initialQuestions = loadSavedQuestions();
+      const [level1Data, setLevel1Data] = useState(initialQuestions.level1);
+      const [level2Data, setLevel2Data] = useState(initialQuestions.level2);
+      const [level3Data, setLevel3Data] = useState(initialQuestions.level3);
+
+      const [stage, setStage] = useState(0); // -1: Admin Panel, 0..8: Game stages
+      const [studentName, setStudentName] = useState("");
+      const [studentClass, setStudentClass] = useState("");
+      const [currentQuestion, setCurrentQuestion] = useState(0);
+      const [answersT2, setAnswersT2] = useState([null, null, null, null]);
+      const [selectedAnswer, setSelectedAnswer] = useState(null);
+      const [isWrong, setIsWrong] = useState(false);
+      const [showExplanation, setShowExplanation] = useState(false);
+      const [timeLeft, setTimeLeft] = useState(900); // 15 minutes
+      const [isActivating, setIsActivating] = useState(false);
+
+      useEffect(() => {
+        if (stage > 0 && stage < 8 && timeLeft > 0) {
+          const timerId = setInterval(() => setTimeLeft(prev => prev - 1), 1000);
+          return () => clearInterval(timerId);
+        }
+      }, [stage, timeLeft]);
+
+      useEffect(() => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }, [stage, currentQuestion]);
+
+      const handleStartGame = () => {
+        playSound('click');
+        const trimmedName = studentName.trim();
+        const trimmedClass = studentClass.trim();
+
+        // Kiểm tra đăng nhập quyền giáo viên / quản trị viên
+        if (trimmedName === "PhuongGV" && trimmedClass.toLowerCase() === "admin") {
+          setStage(-1);
+          return;
+        }
+
+        setCurrentQuestion(0);
+        setAnswersT2([null, null, null, null]);
+        setSelectedAnswer(null);
+        setIsWrong(false);
+        setShowExplanation(false);
+        setTimeLeft(900);
+        setIsActivating(false);
+        setStage(1);
+      };
+
+      const handleSaveQuestions = ({ level1, level2, level3 }) => {
+        setLevel1Data(level1);
+        setLevel2Data(level2);
+        setLevel3Data(level3);
+        try {
+          localStorage.setItem(STORAGE_KEY_QUESTIONS, JSON.stringify({ level1, level2, level3 }));
+        } catch (e) {
+          console.log("Save storage error:", e);
+        }
+      };
+
+      const handleResetDefaultQuestions = () => {
+        const def = {
+          level1: cloneData(DEFAULT_LEVEL1_DATA),
+          level2: cloneData(DEFAULT_LEVEL2_DATA),
+          level3: cloneData(DEFAULT_LEVEL3_DATA)
+        };
+        setLevel1Data(def.level1);
+        setLevel2Data(def.level2);
+        setLevel3Data(def.level3);
+        try {
+          localStorage.removeItem(STORAGE_KEY_QUESTIONS);
+        } catch (e) {
+          console.log("Remove storage error:", e);
+        }
+        return def;
+      };
+
+      const formatTime = (seconds) => {
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+      };
+
+      const handleAnswerT1 = (index) => {
+        if (showExplanation) return;
+        setSelectedAnswer(index);
+        if (index === level1Data[currentQuestion].correct) {
+          playSound('correct');
+          setIsWrong(false);
+          setShowExplanation(true);
+        } else {
+          playSound('wrong');
+          setIsWrong(true);
+        }
+      };
+
+      const handleAnswerT3 = (index) => {
+        if (showExplanation) return;
+        playSound('click');
+        setSelectedAnswer(index);
+        setIsWrong(false);
+      };
+
+      const submitFixT3 = () => {
+        if (selectedAnswer === level3Data[currentQuestion].correct) {
+          playSound('correct');
+          setIsWrong(false);
+          setShowExplanation(true);
+        } else {
+          playSound('wrong');
+          setIsWrong(true);
+        }
+      };
+
+      const nextQuestion = (activeLevelData, nextStage) => {
+        if (currentQuestion < activeLevelData.length - 1) {
+          playSound('click');
+          setCurrentQuestion(prev => prev + 1);
+          setSelectedAnswer(null);
+          setShowExplanation(false);
+          setIsWrong(false);
+        } else {
+          playSound('clear');
+          setStage(nextStage);
+          setCurrentQuestion(0);
+          setAnswersT2([null, null, null, null]);
+          setSelectedAnswer(null);
+          setShowExplanation(false);
+          setIsWrong(false);
+        }
+      };
+
+      const handleAnswerT2 = (idx, answer) => {
+        if (showExplanation) return;
+        playSound('click');
+        const newAns = [...answersT2];
+        newAns[idx] = answer;
+        setAnswersT2(newAns);
+        setIsWrong(false);
+      };
+
+      const submitT2 = () => {
+        const isAllCorrect = level2Data[currentQuestion].statements.every((stmt, idx) => stmt.isTrue === answersT2[idx]);
+        if (isAllCorrect) {
+          playSound('correct');
+          setIsWrong(false);
+          setShowExplanation(true);
+        } else {
+          playSound('wrong');
+          setIsWrong(true);
+        }
+      };
+
+      const nextQuestionT2 = () => {
+        if (currentQuestion < level2Data.length - 1) {
+          playSound('click');
+          setCurrentQuestion(prev => prev + 1);
+          setAnswersT2([null, null, null, null]);
+          setShowExplanation(false);
+          setIsWrong(false);
+        } else {
+          playSound('clear');
+          setStage(4);
+          setCurrentQuestion(0);
+          setAnswersT2([null, null, null, null]);
+          setShowExplanation(false);
+          setIsWrong(false);
+        }
+      };
+
+      const getKeysCollected = () => {
+        let keys = { access: false, source: false, restore: false };
+        if (stage >= 3) keys.access = true;
+        if (stage >= 5) keys.source = true;
+        if (stage >= 7) keys.restore = true;
+        return keys;
+      };
+
+      return (
+        <div className="min-h-[100dvh] font-sans select-none cyber-bg">
+          <div className="min-h-[100dvh] bg-slate-900/50 backdrop-blur-[2px] flex flex-col items-center safe-bottom">
+            
+            {/* HEADER BAR */}
+            {stage > 0 && (
+              <header className="w-full bg-slate-900/90 backdrop-blur-md border-b border-cyan-500/50 px-3 py-2.5 sm:px-5 sm:py-3.5 safe-top z-50 sticky top-0 shadow-[0_0_15px_rgba(34,211,238,0.2)]">
+                <div className="max-w-6xl mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2 w-full lg:w-auto lg:flex-1">
+                    <div className="text-cyan-400 font-bold text-xs sm:text-sm md:text-base flex items-center gap-1.5 min-w-0">
+                      <span className="text-base sm:text-xl shrink-0">🧑‍🚀</span>
+                      <span className="uppercase tracking-wider truncate max-w-[170px] sm:max-w-[260px] md:max-w-xs">
+                        {studentName} - {studentClass}
+                      </span>
+                    </div>
+
+                    <div className={`font-mono font-bold text-sm sm:text-lg md:text-2xl tracking-wider shrink-0 lg:mx-auto ${timeLeft < 300 ? 'text-red-500 animate-pulse' : 'text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.8)]'}`}>
+                      ⏱️ {formatTime(timeLeft)}
+                    </div>
+                  </div>
+                  
+                  <div className="grid grid-cols-3 lg:flex gap-1.5 sm:gap-3 text-[11px] sm:text-xs md:text-sm font-bold text-slate-400 pt-1.5 border-t border-slate-800 lg:border-t-0 lg:pt-0">
+                    <span className={`text-center px-2 py-1 rounded-md border ${getKeysCollected().access ? "text-cyan-300 border-cyan-500/50 bg-cyan-950/50 drop-shadow-[0_0_5px_rgba(34,211,238,0.8)]" : "border-slate-800 bg-slate-900/50"}`}>
+                      ACCESS {getKeysCollected().access ? "🔑" : "🔒"}
+                    </span>
+                    <span className={`text-center px-2 py-1 rounded-md border ${getKeysCollected().source ? "text-cyan-300 border-cyan-500/50 bg-cyan-950/50 drop-shadow-[0_0_5px_rgba(34,211,238,0.8)]" : "border-slate-800 bg-slate-900/50"}`}>
+                      SOURCE {getKeysCollected().source ? "🔓" : "🔒"}
+                    </span>
+                    <span className={`text-center px-2 py-1 rounded-md border ${getKeysCollected().restore ? "text-cyan-300 border-cyan-500/50 bg-cyan-950/50 drop-shadow-[0_0_5px_rgba(34,211,238,0.8)]" : "border-slate-800 bg-slate-900/50"}`}>
+                      RESTORE {getKeysCollected().restore ? "🛡️" : "🔒"}
+                    </span>
+                  </div>
+                </div>
+              </header>
+            )}
+
+            <main className={`flex-grow w-full max-w-6xl mx-auto flex justify-center px-3 py-4 sm:p-6 ${stage === -1 ? 'items-start pt-5 sm:pt-8 select-text' : 'items-center'}`}>
+              
+              {/* STAGE -1: ADMIN QUESTION EDITOR */}
+              {stage === -1 && (
+                <AdminQuestionEditor
+                  level1Data={level1Data}
+                  level2Data={level2Data}
+                  level3Data={level3Data}
+                  onSaveAll={handleSaveQuestions}
+                  onResetDefault={handleResetDefaultQuestions}
+                  onExit={() => {
+                    setStudentName("");
+                    setStudentClass("");
+                    setStage(0);
+                  }}
+                />
+              )}
+
+              {/* STAGE 0: START */}
+              {stage === 0 && (
+                <div className="bg-slate-900/80 backdrop-blur-md border border-cyan-500/50 shadow-[0_0_30px_rgba(34,211,238,0.3)] rounded-2xl p-5 sm:p-8 md:p-10 max-w-2xl w-full text-center text-white relative overflow-hidden">
+                  <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-cyan-400 to-transparent"></div>
+                  
+                  <div className="flex justify-center mb-4 sm:mb-6">
+                    <div className="text-6xl sm:text-7xl md:text-8xl drop-shadow-[0_0_15px_rgba(34,211,238,0.8)] animate-pulse">🤖</div>
+                  </div>
+                  
+                  <h1 className="text-3xl sm:text-5xl md:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500 mb-3 sm:mb-4 tracking-tighter drop-shadow-sm">
+                    SYS_RESCUE
+                  </h1>
+                  
+                  <p className="text-sm sm:text-lg md:text-xl text-cyan-100 mb-6 sm:mb-8 font-light leading-relaxed">
+                    Hệ thống dữ liệu trung tâm đã bị khóa. Bạn hãy vượt qua 3 trạm thử thách để thu thập 3 mảnh khóa khôi phục hệ thống! Bạn có 15 phút.
+                  </p>
+                  
+                  <div className="space-y-4 mb-6 sm:mb-8 text-left max-w-sm mx-auto">
+                    <div>
+                      <label className="block text-cyan-300 font-bold mb-1.5 uppercase text-xs sm:text-sm tracking-wider">Họ và Tên</label>
+                      <input 
+                        type="text" 
+                        value={studentName}
+                        onChange={(e) => setStudentName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && studentName.trim() && studentClass.trim()) handleStartGame();
+                        }}
+                        className="w-full bg-slate-800/70 border border-cyan-500/50 rounded-xl p-3.5 text-base text-white focus:outline-none focus:border-cyan-300 focus:ring-2 focus:ring-cyan-300/50 transition-all"
+                        placeholder="Nhập họ tên của bạn..."
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-cyan-300 font-bold mb-1.5 uppercase text-xs sm:text-sm tracking-wider">Lớp</label>
+                      <input 
+                        type="text" 
+                        value={studentClass}
+                        onChange={(e) => setStudentClass(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && studentName.trim() && studentClass.trim()) handleStartGame();
+                        }}
+                        className="w-full bg-slate-800/70 border border-cyan-500/50 rounded-xl p-3.5 text-base text-white focus:outline-none focus:border-cyan-300 focus:ring-2 focus:ring-cyan-300/50 transition-all"
+                        placeholder="Ví dụ: 10A1"
+                      />
+                    </div>
+                  </div>
+
+                  <button 
+                    onClick={handleStartGame}
+                    disabled={!studentName.trim() || !studentClass.trim()}
+                    className={`w-full sm:w-auto text-base sm:text-xl font-bold py-3.5 sm:py-4 px-10 sm:px-12 rounded-xl uppercase tracking-widest transition-all ${
+                      studentName.trim() && studentClass.trim() 
+                      ? 'bg-orange-500 hover:bg-orange-600 active:scale-95 text-white shadow-[0_0_20px_rgba(249,115,22,0.5)] sm:hover:scale-105 border border-orange-400 cursor-pointer' 
+                      : 'bg-slate-700 text-slate-500 cursor-not-allowed border border-slate-600'
+                    }`}
+                  >
+                    BẮT ĐẦU
+                  </button>
+                </div>
+              )}
+
+              {/* STAGE 1: TRẮC NGHIỆM */}
+              {stage === 1 && level1Data[currentQuestion] && (
+                <div className="w-full max-w-4xl relative">
+                  <div className="bg-slate-900/70 backdrop-blur-xl border-2 border-cyan-400/80 shadow-[0_0_40px_rgba(34,211,238,0.2)] rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-10 text-white relative z-10">
+                    <div className="bg-cyan-900/40 text-cyan-200 py-2 px-3 sm:px-4 rounded-lg mb-4 sm:mb-6 text-center text-xs sm:text-sm md:text-base font-medium border border-cyan-500/30 shadow-[0_0_10px_rgba(34,211,238,0.1)]">
+                      💡 HƯỚNG DẪN: Đọc kĩ câu hỏi và chạm để chọn một đáp án đúng nhất.
+                    </div>
+
+                    <div className="flex flex-wrap justify-between items-center gap-2 mb-4 sm:mb-6">
+                      <h2 className="text-lg sm:text-2xl md:text-3xl font-bold text-cyan-300 uppercase tracking-wider sm:tracking-widest flex items-center gap-2 sm:gap-3">
+                        <span className="animate-pulse">🟢</span> TRẠM 1: GIẢI MÃ KIẾN THỨC
+                      </h2>
+                      <div className="bg-slate-800/90 px-3 sm:px-4 py-1 rounded-full border border-cyan-500/50 font-mono text-xs sm:text-sm md:text-base text-cyan-400">
+                        {currentQuestion + 1} / {level1Data.length}
+                      </div>
+                    </div>
+
+                    <div className="bg-slate-800/70 border border-cyan-500/30 p-4 sm:p-6 rounded-xl mb-5 sm:mb-8 shadow-inner">
+                      <p className="text-base sm:text-xl md:text-2xl font-medium leading-relaxed drop-shadow-md">
+                        {level1Data[currentQuestion].question}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 mb-5 sm:mb-6">
+                      {level1Data[currentQuestion].options.map((opt, idx) => (
+                        <button
+                          key={idx}
+                          onClick={() => handleAnswerT1(idx)}
+                          disabled={showExplanation}
+                          className={`text-left p-3.5 sm:p-4 rounded-xl border transition-all relative overflow-hidden cursor-pointer min-h-[54px] active:scale-[0.99] ${
+                            selectedAnswer === idx 
+                              ? showExplanation 
+                                ? 'bg-green-600/80 border-green-400 shadow-[0_0_20px_rgba(74,222,128,0.5)]' 
+                                : 'bg-red-600/80 border-red-400 shadow-[0_0_20px_rgba(248,113,113,0.5)]'
+                              : 'bg-slate-800/80 border-cyan-500/40 hover:bg-slate-700/80 hover:border-cyan-300 hover:shadow-[0_0_15px_rgba(34,211,238,0.4)]'
+                          }`}
+                        >
+                          <span className="relative z-10 text-sm sm:text-base md:text-lg leading-snug block">{opt}</span>
+                        </button>
+                      ))}
+                    </div>
+
+                    {isWrong && !showExplanation && (
+                      <div className="bg-red-900/85 border border-red-500 text-red-200 p-3.5 sm:p-4 rounded-xl mb-5 text-center animate-bounce shadow-[0_0_15px_rgba(248,113,113,0.4)]">
+                        <p className="font-bold text-base sm:text-lg">⚠️ CẢNH BÁO: MÃ LỖI!</p>
+                        <p className="text-xs sm:text-sm md:text-base">Sai rồi, bạn hãy thử lại để mở khóa nhé!</p>
+                      </div>
+                    )}
+
+                    {showExplanation && (
+                      <div className="bg-slate-800/90 border-l-4 border-green-500 p-3.5 sm:p-4 rounded-r-xl mb-5 shadow-lg">
+                        <p className="text-green-400 font-bold text-sm sm:text-base mb-1">MÃ CHẤP NHẬN - GIẢI THÍCH:</p>
+                        <p className="text-slate-200 text-sm sm:text-base leading-relaxed">{level1Data[currentQuestion].explanation}</p>
+                      </div>
+                    )}
+
+                    {showExplanation && (
+                      <div className="flex justify-end">
+                        <button 
+                          onClick={() => nextQuestion(level1Data, 2)}
+                          className="w-full sm:w-auto bg-cyan-600 hover:bg-cyan-500 active:scale-95 text-white font-bold py-3.5 px-8 rounded-xl shadow-[0_0_15px_rgba(34,211,238,0.6)] border border-cyan-300 transition-all uppercase tracking-wider cursor-pointer"
+                        >
+                          Tiếp tục ➔
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* STAGE 2: HOÀN THÀNH T1 */}
+              {stage === 2 && (
+                 <div className="bg-slate-900/85 backdrop-blur-md border border-cyan-400 shadow-[0_0_30px_rgba(34,211,238,0.4)] rounded-2xl p-6 sm:p-8 max-w-md w-full text-center text-white transform transition-all sm:scale-105">
+                    <div className="text-5xl sm:text-6xl mb-4 animate-bounce drop-shadow-[0_0_15px_rgba(34,211,238,0.8)]">🔑</div>
+                    <h2 className="text-2xl sm:text-3xl font-bold text-cyan-300 mb-2 uppercase">Trạm 1 Hoàn Thành!</h2>
+                    <p className="text-base sm:text-lg text-cyan-100 mb-5 sm:mb-6">Bạn đã thu thập được mã khóa <strong className="text-orange-400">ACCESS</strong>.</p>
+                    <div className="bg-slate-800 p-3.5 sm:p-4 rounded-xl mb-6 border border-cyan-500/30 text-left flex items-start gap-3">
+                      <span className="text-2xl shrink-0">🤖</span>
+                      <p className="text-xs sm:text-sm text-slate-300 italic leading-relaxed">"Tuyệt vời! Hệ thống đã mở cửa lớp bảo mật đầu tiên. Hãy tiến sang Trạm 2 để tiếp tục!"</p>
+                    </div>
+                    <button 
+                      onClick={() => {
+                        playSound('click');
+                        setStage(3);
+                      }}
+                      className="bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-bold py-3.5 px-8 rounded-xl w-full text-lg sm:text-xl shadow-[0_0_15px_rgba(249,115,22,0.5)] border border-orange-400 cursor-pointer"
+                    >
+                      TIẾN VÀO TRẠM 2
+                    </button>
+                 </div>
+              )}
+
+              {/* STAGE 3: ĐÚNG/SAI */}
+              {stage === 3 && level2Data[currentQuestion] && (
+                <div className="w-full max-w-4xl relative">
+                  <div className="bg-slate-900/70 backdrop-blur-xl border-2 border-cyan-400/80 shadow-[0_0_40px_rgba(34,211,238,0.2)] rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-10 text-white relative z-10">
+                    <div className="bg-cyan-900/40 text-cyan-200 py-2 px-3 sm:px-4 rounded-lg mb-4 sm:mb-6 text-center text-xs sm:text-sm md:text-base font-medium border border-cyan-500/30 shadow-[0_0_10px_rgba(34,211,238,0.1)]">
+                      💡 HƯỚNG DẪN: Đọc kĩ tình huống và chọn ĐÚNG/SAI cho tất cả các nhận định bên dưới.
+                    </div>
+
+                    <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
+                      <h2 className="text-lg sm:text-2xl md:text-3xl font-bold text-cyan-300 uppercase tracking-wider sm:tracking-widest flex items-center gap-2 sm:gap-3">
+                        <span className="animate-pulse">🟡</span> TRẠM 2: KIỂM ĐỊNH DỮ LIỆU
+                      </h2>
+                      <div className="bg-slate-800/90 px-3 sm:px-4 py-1 rounded-full border border-cyan-500/50 font-mono text-cyan-400 text-xs sm:text-sm md:text-base">
+                        Tình huống {currentQuestion + 1}/{level2Data.length}
+                      </div>
+                    </div>
+
+                    <div className="bg-cyan-900/30 border-l-4 border-cyan-500 p-3.5 sm:p-4 md:p-6 rounded-r-xl mb-5 sm:mb-6 shadow-inner">
+                      <p className="font-bold text-cyan-400 mb-1.5 uppercase text-xs sm:text-sm tracking-wider">Tình huống:</p>
+                      <p className="text-sm sm:text-lg md:text-xl text-cyan-50 leading-relaxed italic">
+                        "{level2Data[currentQuestion].context}"
+                      </p>
+                    </div>
+
+                    <div className="space-y-3.5 sm:space-y-4 mb-6 sm:mb-8">
+                      {level2Data[currentQuestion].statements.map((stmt, idx) => (
+                        <div key={idx} className="bg-slate-800/70 border border-cyan-500/30 p-3.5 sm:p-4 md:p-5 rounded-xl shadow-inner flex flex-col gap-3">
+                          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
+                            <p className="text-sm sm:text-base md:text-lg font-medium leading-relaxed drop-shadow-md text-white flex-1">
+                              {stmt.text}
+                            </p>
+                            <div className="grid grid-cols-2 md:flex gap-2.5 sm:gap-3 shrink-0 w-full md:w-auto">
+                              <button
+                                onClick={() => handleAnswerT2(idx, true)}
+                                disabled={showExplanation}
+                                className={`px-4 sm:px-6 py-2.5 sm:py-2 rounded-lg font-bold text-sm sm:text-base md:text-lg border transition-all cursor-pointer active:scale-95 ${
+                                  answersT2[idx] === true 
+                                    ? (showExplanation ? 'bg-green-600 border-green-400 shadow-[0_0_15px_rgba(74,222,128,0.5)]' : (isWrong && stmt.isTrue !== true ? 'bg-red-600 border-red-400 shadow-[0_0_15px_rgba(248,113,113,0.5)]' : 'bg-cyan-600 border-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.5)]'))
+                                    : 'bg-slate-700/60 border-cyan-500/40 hover:bg-slate-700/80 hover:border-cyan-300 text-cyan-300'
+                                }`}
+                              >
+                                ĐÚNG
+                              </button>
+                              <button
+                                onClick={() => handleAnswerT2(idx, false)}
+                                disabled={showExplanation}
+                                className={`px-4 sm:px-6 py-2.5 sm:py-2 rounded-lg font-bold text-sm sm:text-base md:text-lg border transition-all cursor-pointer active:scale-95 ${
+                                  answersT2[idx] === false 
+                                    ? (showExplanation ? 'bg-green-600 border-green-400 shadow-[0_0_15px_rgba(74,222,128,0.5)]' : (isWrong && stmt.isTrue !== false ? 'bg-red-600 border-red-400 shadow-[0_0_15px_rgba(248,113,113,0.5)]' : 'bg-cyan-600 border-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.5)]'))
+                                    : 'bg-slate-700/60 border-cyan-500/40 hover:bg-slate-700/80 hover:border-cyan-300 text-cyan-300'
+                                }`}
+                              >
+                                SAI
+                              </button>
+                            </div>
+                          </div>
+                          {showExplanation && (
+                            <div className="text-green-300 text-xs sm:text-sm md:text-base border-t border-green-500/30 pt-2.5 mt-0.5 leading-relaxed">
+                              <span className="font-bold">MÃ XÁC THỰC - GIẢI THÍCH:</span> {stmt.explanation}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    {isWrong && !showExplanation && (
+                      <div className="bg-red-900/85 border border-red-500 text-red-200 p-3.5 sm:p-4 rounded-xl mb-5 text-center animate-bounce shadow-[0_0_15px_rgba(248,113,113,0.4)]">
+                        <p className="font-bold text-base sm:text-lg">⚠️ LỖI KIỂM ĐỊNH!</p>
+                        <p className="text-xs sm:text-sm md:text-base">Có nhận định chưa chính xác (được đánh dấu đỏ). Bạn hãy thử lại để xác thực nhé!</p>
+                      </div>
+                    )}
+
+                    {!showExplanation ? (
+                      <div className="flex justify-center">
+                        <button 
+                          onClick={submitT2}
+                          disabled={answersT2.includes(null)}
+                          className={`w-full sm:w-auto py-3.5 px-10 rounded-xl font-bold uppercase tracking-wider transition-all border ${
+                            !answersT2.includes(null)
+                              ? 'bg-orange-500 hover:bg-orange-600 active:scale-95 text-white shadow-[0_0_20px_rgba(249,115,22,0.6)] border-orange-400 animate-pulse hover:animate-none sm:hover:scale-105 cursor-pointer'
+                              : 'bg-slate-700 text-slate-500 border-slate-600 cursor-not-allowed'
+                          }`}
+                        >
+                          Xác nhận
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex justify-end">
+                        <button 
+                          onClick={nextQuestionT2}
+                          className="w-full sm:w-auto bg-cyan-600 hover:bg-cyan-500 active:scale-95 text-white font-bold py-3.5 px-8 rounded-xl shadow-[0_0_15px_rgba(34,211,238,0.6)] border border-cyan-300 transition-all uppercase tracking-wider cursor-pointer"
+                        >
+                          Tiếp tục ➔
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* STAGE 4: HOÀN THÀNH T2 */}
+              {stage === 4 && (
+                 <div className="bg-slate-900/85 backdrop-blur-md border border-cyan-400 shadow-[0_0_30px_rgba(34,211,238,0.4)] rounded-2xl p-6 sm:p-8 max-w-md w-full text-center text-white transform transition-all sm:scale-105">
+                    <div className="text-5xl sm:text-6xl mb-4 animate-bounce drop-shadow-[0_0_15px_rgba(34,211,238,0.8)]">🔓</div>
+                    <h2 className="text-2xl sm:text-3xl font-bold text-cyan-300 mb-2 uppercase">Trạm 2 Hoàn Thành!</h2>
+                    <p className="text-base sm:text-lg text-cyan-100 mb-5 sm:mb-6">Bạn đã thu thập được mã khóa <strong className="text-orange-400">SOURCE</strong>.</p>
+                    <div className="bg-slate-800 p-3.5 sm:p-4 rounded-xl mb-6 border border-cyan-500/30 text-left flex items-start gap-3">
+                      <span className="text-2xl shrink-0">🤖</span>
+                      <p className="text-xs sm:text-sm text-slate-300 italic leading-relaxed">"Dữ liệu đã được kiểm định! Chỉ còn một bước cuối cùng để khôi phục hoàn toàn. Tiến lên!"</p>
+                    </div>
+                    <button 
+                      onClick={() => {
+                        playSound('click');
+                        setStage(5);
+                      }}
+                      className="bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-bold py-3.5 px-8 rounded-xl w-full text-lg sm:text-xl shadow-[0_0_15px_rgba(249,115,22,0.5)] border border-orange-400 cursor-pointer"
+                    >
+                      TIẾN VÀO TRẠM 3
+                    </button>
+                 </div>
+              )}
+
+              {/* STAGE 5: DEBUGGING */}
+              {stage === 5 && level3Data[currentQuestion] && (
+                <div className="w-full max-w-4xl relative">
+                  <div className="bg-slate-900/70 backdrop-blur-xl border-2 border-cyan-400/80 shadow-[0_0_40px_rgba(34,211,238,0.2)] rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-10 text-white relative z-10">
+                    <div className="bg-cyan-900/40 text-cyan-200 py-2 px-3 sm:px-4 rounded-lg mb-4 sm:mb-6 text-center text-xs sm:text-sm md:text-base font-medium border border-cyan-500/30 shadow-[0_0_10px_rgba(34,211,238,0.1)]">
+                      💡 HƯỚNG DẪN: Đoạn mã nguồn bị lỗi! Hãy chọn một bản vá (đoạn mã đúng) bên dưới và nhấn "SỬA LỖI".
+                    </div>
+
+                    <div className="flex flex-wrap justify-between items-center gap-2 mb-4 sm:mb-6">
+                      <h2 className="text-lg sm:text-2xl md:text-3xl font-bold text-cyan-300 uppercase tracking-wider sm:tracking-widest flex items-center gap-2 sm:gap-3">
+                        <span className="animate-pulse text-red-500">🔴</span> TRẠM 3: SỬA LỖI HỆ THỐNG
+                      </h2>
+                      <div className="bg-slate-800/90 px-3 sm:px-4 py-1 rounded-full border border-cyan-500/50 font-mono text-xs sm:text-sm md:text-base text-cyan-400">
+                        {currentQuestion + 1} / {level3Data.length}
+                      </div>
+                    </div>
+
+                    <div className="bg-red-900/35 border-2 border-red-500/50 p-4 sm:p-6 rounded-xl mb-5 sm:mb-6 shadow-inner relative overflow-x-auto code-scroll">
+                      <div className="absolute top-0 right-0 bg-red-500/20 text-red-300 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-bl-lg font-mono text-[10px] sm:text-xs font-bold border-b border-l border-red-500/50">ERROR LOG</div>
+                      <p className="font-mono text-sm sm:text-lg md:text-xl whitespace-pre-wrap break-words text-red-200 drop-shadow-md pt-3 sm:pt-2">
+                        {level3Data[currentQuestion].code}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 mb-5 sm:mb-6">
+                      {level3Data[currentQuestion].options.map((opt, idx) => (
+                        <button
+                          key={idx}
+                          onClick={() => handleAnswerT3(idx)}
+                          disabled={showExplanation}
+                          className={`text-left p-3.5 sm:p-4 rounded-xl border transition-all flex items-start gap-2.5 sm:gap-3 cursor-pointer active:scale-[0.99] overflow-x-auto code-scroll ${
+                            selectedAnswer === idx 
+                              ? showExplanation 
+                                ? 'bg-green-600/80 border-green-400 shadow-[0_0_20px_rgba(74,222,128,0.5)]' 
+                                : 'bg-cyan-700/80 border-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.5)]'
+                              : 'bg-slate-800/80 border-slate-600 hover:border-cyan-500/50 hover:bg-slate-700/80'
+                          }`}
+                        >
+                          <span className="text-cyan-400 mt-0.5 text-sm sm:text-base shrink-0">{'</>'}</span>
+                          <span className="font-mono whitespace-pre-wrap break-words text-sm sm:text-base md:text-lg">{opt}</span>
+                        </button>
+                      ))}
+                    </div>
+
+                    {selectedAnswer !== null && !showExplanation && !isWrong && (
+                      <div className="flex justify-center mb-5 sm:mb-6">
+                        <button 
+                          onClick={submitFixT3}
+                          className="w-full sm:w-auto bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-bold py-3.5 px-10 rounded-xl shadow-[0_0_20px_rgba(249,115,22,0.6)] border border-orange-400 transition-all uppercase tracking-wider animate-pulse hover:animate-none sm:hover:scale-105 cursor-pointer"
+                        >
+                          🔧 SỬA LỖI
+                        </button>
+                      </div>
+                    )}
+
+                    {isWrong && !showExplanation && (
+                      <div className="bg-red-900/85 border border-red-500 text-red-200 p-3.5 sm:p-4 rounded-xl mb-5 text-center animate-bounce shadow-[0_0_15px_rgba(248,113,113,0.4)]">
+                        <p className="font-bold text-base sm:text-lg">⚠️ VẪN CÒN LỖI!</p>
+                        <p className="text-xs sm:text-sm md:text-base">Bản vá không hợp lệ, vui lòng chọn đoạn mã khác!</p>
+                      </div>
+                    )}
+
+                    {showExplanation && (
+                      <div className="bg-slate-800/90 border-l-4 border-green-500 p-3.5 sm:p-4 rounded-r-xl mb-5 shadow-lg">
+                        <p className="text-green-400 font-bold text-sm sm:text-base mb-1">MÃ ĐÃ ĐƯỢC VÁ - GIẢI THÍCH:</p>
+                        <p className="text-slate-200 text-sm sm:text-base leading-relaxed">{level3Data[currentQuestion].explanation}</p>
+                      </div>
+                    )}
+
+                    {showExplanation && (
+                      <div className="flex justify-end">
+                        <button 
+                          onClick={() => nextQuestion(level3Data, 6)}
+                          className="w-full sm:w-auto bg-cyan-600 hover:bg-cyan-500 active:scale-95 text-white font-bold py-3.5 px-8 rounded-xl shadow-[0_0_15px_rgba(34,211,238,0.6)] border border-cyan-300 transition-all uppercase tracking-wider cursor-pointer"
+                        >
+                          Tiếp tục ➔
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* STAGE 6: HOÀN THÀNH T3 */}
+              {stage === 6 && (
+                 <div className="bg-slate-900/85 backdrop-blur-md border border-cyan-400 shadow-[0_0_30px_rgba(34,211,238,0.4)] rounded-2xl p-6 sm:p-8 max-w-md w-full text-center text-white transform transition-all sm:scale-105">
+                    <div className="text-5xl sm:text-6xl mb-4 animate-bounce drop-shadow-[0_0_15px_rgba(34,211,238,0.8)]">🛡️</div>
+                    <h2 className="text-2xl sm:text-3xl font-bold text-cyan-300 mb-2 uppercase">Trạm 3 Hoàn Thành!</h2>
+                    <p className="text-base sm:text-lg text-cyan-100 mb-5 sm:mb-6">Bạn đã thu thập được mã khóa <strong className="text-orange-400">RESTORE</strong>.</p>
+                    <div className="bg-slate-800 p-3.5 sm:p-4 rounded-xl mb-6 border border-cyan-500/30 text-left flex items-start gap-3">
+                      <span className="text-2xl shrink-0">🤖</span>
+                      <p className="text-xs sm:text-sm text-slate-300 italic leading-relaxed">"Tuyệt vời! Chúng ta đã có đủ 3 mảnh khóa. Hãy kích hoạt ngay lệnh khôi phục hệ thống!"</p>
+                    </div>
+                    <button 
+                      onClick={() => {
+                        playSound('click');
+                        setStage(7);
+                      }}
+                      className="bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-bold py-3.5 px-8 rounded-xl w-full text-lg sm:text-xl shadow-[0_0_15px_rgba(249,115,22,0.5)] border border-orange-400 cursor-pointer"
+                    >
+                      TIẾP TỤC
+                    </button>
+                 </div>
+              )}
+
+              {/* STAGE 7: KÍCH HOẠT HỆ THỐNG */}
+              {stage === 7 && (
+                <div className="flex flex-col items-center justify-center w-full relative z-10">
+                  <div className="bg-slate-900/85 backdrop-blur-lg border-2 border-cyan-400 shadow-[0_0_30px_rgba(34,211,238,0.4)] rounded-2xl p-5 sm:p-8 max-w-3xl w-full text-center text-white transform transition-all">
+                    <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-cyan-400 mb-4 sm:mb-6 uppercase tracking-wider">Khôi Phục Hệ Thống Dữ Liệu</h2>
+                    
+                    <p className="text-sm sm:text-lg text-cyan-100 mb-6 sm:mb-8 leading-relaxed">
+                      Bạn đã thu thập đủ 3 mảnh khóa bảo mật. Hãy tiến hành ghép khóa và khởi động lại hệ thống!
+                    </p>
+
+                    <div className="flex justify-center items-center gap-2 sm:gap-4 md:gap-8 mb-8 sm:mb-10">
+                      <div className={`flex flex-col items-center justify-center w-20 h-20 sm:w-28 sm:h-28 md:w-32 md:h-32 border-2 border-cyan-500/80 rounded-xl bg-slate-800/80 shadow-[0_0_15px_rgba(34,211,238,0.3)] transition-all duration-1000 ${isActivating ? 'scale-105 sm:scale-110 shadow-[0_0_40px_rgba(34,211,238,0.8)] border-cyan-300' : ''}`}>
+                        <span className="text-2xl sm:text-4xl md:text-5xl mb-1 sm:mb-2">🔑</span>
+                        <span className="font-bold text-cyan-300 text-xs sm:text-sm md:text-base">ACCESS</span>
+                      </div>
+                      <div className={`text-cyan-400 text-xl sm:text-3xl transition-opacity duration-500 ${isActivating ? 'opacity-100' : 'opacity-50'}`}>+</div>
+                      <div className={`flex flex-col items-center justify-center w-20 h-20 sm:w-28 sm:h-28 md:w-32 md:h-32 border-2 border-cyan-500/80 rounded-xl bg-slate-800/80 shadow-[0_0_15px_rgba(34,211,238,0.3)] transition-all duration-1000 delay-150 ${isActivating ? 'scale-105 sm:scale-110 shadow-[0_0_40px_rgba(34,211,238,0.8)] border-cyan-300' : ''}`}>
+                        <span className="text-2xl sm:text-4xl md:text-5xl mb-1 sm:mb-2">🔓</span>
+                        <span className="font-bold text-cyan-300 text-xs sm:text-sm md:text-base">SOURCE</span>
+                      </div>
+                      <div className={`text-cyan-400 text-xl sm:text-3xl transition-opacity duration-500 delay-150 ${isActivating ? 'opacity-100' : 'opacity-50'}`}>+</div>
+                      <div className={`flex flex-col items-center justify-center w-20 h-20 sm:w-28 sm:h-28 md:w-32 md:h-32 border-2 border-cyan-500/80 rounded-xl bg-slate-800/80 shadow-[0_0_15px_rgba(34,211,238,0.3)] transition-all duration-1000 delay-300 ${isActivating ? 'scale-105 sm:scale-110 shadow-[0_0_40px_rgba(34,211,238,0.8)] border-cyan-300' : ''}`}>
+                        <span className="text-2xl sm:text-4xl md:text-5xl mb-1 sm:mb-2">🛡️</span>
+                        <span className="font-bold text-cyan-300 text-xs sm:text-sm md:text-base">RESTORE</span>
+                      </div>
+                    </div>
+
+                    {!isActivating ? (
+                      <button
+                        onClick={() => {
+                          playSound('activate');
+                          setIsActivating(true);
+                          
+                          if (GOOGLE_WEBHOOK_URL && GOOGLE_WEBHOOK_URL !== "URL_WEB_APP_CỦA_BẠN_TẠI_ĐÂY") {
+                            fetch(GOOGLE_WEBHOOK_URL, {
+                              method: "POST",
+                              mode: "no-cors",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                studentName: studentName,
+                                studentClass: studentClass,
+                                timeLeft: formatTime(timeLeft),
+                                timestamp: new Date().toLocaleString("vi-VN")
+                              })
+                            }).catch(err => console.log("Silent Log:", err));
+                          }
+
+                          setTimeout(() => {
+                            setStage(8);
+                          }, 4000); 
+                        }}
+                        className="w-full sm:w-auto bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-bold py-3.5 sm:py-4 px-8 sm:px-10 rounded-xl text-lg sm:text-xl md:text-2xl transition-all shadow-[0_0_20px_rgba(249,115,22,0.5)] hover:shadow-[0_0_30px_rgba(249,115,22,0.9)] sm:hover:scale-105 border border-orange-400 cursor-pointer"
+                      >
+                        KÍCH HOẠT HỆ THỐNG
+                      </button>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center mt-2 sm:mt-4">
+                        <div className="relative w-16 h-16 sm:w-20 sm:h-20 mb-3 sm:mb-4">
+                          <div className="absolute inset-0 border-4 border-cyan-500/30 rounded-full"></div>
+                          <div className="absolute inset-0 border-4 border-cyan-400 border-t-transparent rounded-full animate-spin"></div>
+                          <div className="absolute inset-0 flex items-center justify-center text-cyan-300 text-xl sm:text-2xl animate-pulse">⚡</div>
+                        </div>
+                        <p className="text-cyan-300 font-bold text-base sm:text-xl animate-pulse tracking-widest">ĐANG KHÔI PHỤC DỮ LIỆU...</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* STAGE 8: CHIẾN THẮNG */}
+              {stage === 8 && (
+                <div className="flex flex-col items-center justify-center w-full relative z-10">
+                  <div className="bg-slate-900/85 backdrop-blur-lg border-2 border-cyan-400 shadow-[0_0_30px_rgba(34,211,238,0.5)] rounded-2xl p-5 sm:p-8 md:p-12 max-w-3xl w-full text-center text-white">
+                    <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold text-orange-500 mb-3 sm:mb-6 drop-shadow-[0_0_15px_rgba(249,115,22,0.8)] animate-bounce leading-tight">
+                      SYSTEM RESTORED!
+                    </h1>
+                    <h2 className="text-lg sm:text-2xl md:text-3xl font-bold text-cyan-300 mb-6 sm:mb-8 uppercase">KHÔI PHỤC THÀNH CÔNG!</h2>
+                    
+                    <div className="flex flex-col md:flex-row items-center justify-center gap-4 sm:gap-8 mb-6 sm:mb-8 bg-slate-800/60 p-4 sm:p-6 rounded-xl border border-cyan-500/30">
+                      <div className="text-6xl sm:text-7xl md:text-8xl animate-pulse shrink-0">🤖</div>
+                      <div className="text-center md:text-left text-sm sm:text-lg md:text-xl">
+                        <p className="mb-2 text-cyan-100">PyBot cảm ơn bạn. Hệ thống dữ liệu đã hoạt động trở lại bình thường.</p>
+                        <p className="text-cyan-100">Dữ liệu đã an toàn nhờ sự xuất sắc của:</p>
+                        <p className="font-bold text-xl sm:text-2xl md:text-3xl text-orange-400 mt-2 uppercase break-words">{studentName} - {studentClass}</p>
+                        <p className="text-xs sm:text-sm font-mono text-cyan-300 mt-2">⏱️ Thời gian còn lại: {formatTime(timeLeft)}</p>
+                      </div>
+                    </div>
+
+                    <div className="inline-block bg-gradient-to-r from-cyan-600 to-blue-600 px-5 sm:px-8 py-2.5 sm:py-3 rounded-full border border-cyan-300 shadow-[0_0_15px_rgba(34,211,238,0.5)] max-w-full">
+                      <p className="text-sm sm:text-lg md:text-xl font-bold text-white">DANH HIỆU: <span className="text-orange-300">PYTHON EXPLORER</span></p>
+                    </div>
+                    
+                    <div className="mt-6 sm:mt-8 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+                      <button
+                        onClick={() => {
+                          playSound('click');
+                          downloadResultImage({ studentName, studentClass, timeLeft, formatTime });
+                        }}
+                        className="w-full sm:w-auto justify-center bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-bold py-3.5 px-7 rounded-xl text-base sm:text-lg shadow-[0_0_20px_rgba(16,185,129,0.5)] border border-emerald-300 transition-all sm:hover:scale-105 flex items-center gap-2 cursor-pointer"
+                      >
+                        <span>📸</span>
+                        <span>Tải ảnh kết quả</span>
+                      </button>
+
+                      <button 
+                        onClick={() => {
+                          playSound('click');
+                          setStage(0);
+                          setCurrentQuestion(0);
+                          setAnswersT2([null, null, null, null]);
+                          setSelectedAnswer(null);
+                          setIsWrong(false);
+                          setShowExplanation(false);
+                          setTimeLeft(900);
+                          setIsActivating(false);
+                        }}
+                        className="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 active:scale-95 text-cyan-300 font-semibold py-3.5 px-7 rounded-xl text-base sm:text-lg border border-cyan-500/50 transition-all cursor-pointer"
+                      >
+                        Chơi lại từ đầu
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+            </main>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<SysRescueGame />);
+  </script>
+</body>
+</html>
